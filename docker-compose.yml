@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  caflow:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./caflow-data:/app/caflow-data
+      - ./caflow-data/documents:/app/caflow-data/documents
+      - ./caflow-data/backups:/app/caflow-data/backups
+    environment:
+      - DATABASE_URL=file:/app/caflow-data/caflow.db
+      - JWT_SECRET=caflow-production-secret-change-me
+      - NODE_ENV=production
+    restart: unless-stopped
+
+  # Optional: PostgreSQL for multi-user LAN mode
+  # postgres:
+  #   image: postgres:16
+  #   environment:
+  #     POSTGRES_USER: caflow
+  #     POSTGRES_PASSWORD: change-password
+  #     POSTGRES_DB: caflow
+  #   volumes:
+  #     - postgres_data:/var/lib/postgresql/data
+  #   restart: unless-stopped
+
+# volumes:
+#   postgres_data:

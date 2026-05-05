@@ -1,0 +1,229 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("STAFF")
+  isActive  Boolean  @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  lastLogin DateTime?
+
+  clients        Client[]
+  assignedTasks  Task[]      @relation("AssignedTo")
+  createdTasks   Task[]      @relation("CreatedBy")
+  comments       TaskComment[]
+  deadlines      Deadline[]
+  documents      Document[]
+  notifications  Notification[]
+  activityLogs  ActivityLog[]
+
+  @@index([email])
+}
+
+model Client {
+  id            String   @id @default(uuid())
+  clientType    String   @default("INDIVIDUAL")
+  name          String
+  businessName  String?
+  pan           String   @unique
+  gstin         String?
+  cin          String?
+  mobile       String
+  email        String?
+  address      String?
+  monthlyFee   Float?
+  isActive     Boolean   @default(true)
+  tags         String   @default("[]")
+  notes        String?
+  createdAt    DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  assignedToId String?
+
+  assignedTo  User?      @relation(fields: [assignedToId], references: [id])
+  deadlines  Deadline[]
+  tasks      Task[]
+  invoices   Invoice[]
+  documents  Document[]
+
+  @@index([pan])
+  @@index([assignedToId])
+  @@index([isActive])
+}
+
+model Deadline {
+  id               String    @id @default(uuid())
+  type             String
+  title            String
+  dueDate          DateTime
+  status           String    @default("PENDING")
+  financialYear    String?
+  period           String?
+  completionDate   DateTime?
+  notes            String?
+  isRecurring      Boolean   @default(false)
+  recurringPeriod String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  clientId         String
+  assignedToId     String?
+
+  client    Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  assignedTo User?  @relation(fields: [assignedToId], references: [id])
+  tasks     Task[]
+
+  @@index([clientId])
+  @@index([assignedToId])
+  @@index([dueDate])
+  @@index([status])
+}
+
+model Task {
+  id          String    @id @default(uuid())
+  title       String
+  description String?
+  status      String    @default("TODO")
+  priority    String    @default("MEDIUM")
+  dueDate     DateTime?
+  completedAt DateTime?
+  checklist   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  clientId    String?
+  deadlineId  String?
+  assignedToId String
+  createdById String
+
+  client     Client?   @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  deadline   Deadline? @relation(fields: [deadlineId], references: [id], onDelete: SetNull)
+  assignedTo User      @relation("AssignedTo", fields: [assignedToId], references: [id])
+  createdBy  User      @relation("CreatedBy", fields: [createdById], references: [id])
+  comments   TaskComment[]
+
+  @@index([assignedToId])
+  @@index([status])
+  @@index([deadlineId])
+}
+
+model TaskComment {
+  id        String   @id @default(uuid())
+  content   String
+  createdAt DateTime @default(now())
+  taskId    String
+  userId    String
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([taskId])
+}
+
+model Invoice {
+  id            String   @id @default(uuid())
+  invoiceNumber String  @unique
+  issueDate     DateTime @default(now())
+  dueDate       DateTime
+  status       String   @default("DRAFT")
+  subtotal     Float
+  taxAmount    Float
+  total       Float
+  items       String
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  clientId    String
+
+  client   Client    @relation(fields: [clientId], references: [id])
+  payments Payment[]
+
+  @@index([clientId])
+  @@index([status])
+  @@index([invoiceNumber])
+}
+
+model Payment {
+  id            String   @id @default(uuid())
+  amount        Float
+  paymentDate  DateTime @default(now())
+  paymentMode  String
+  reference   String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  invoiceId   String
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+}
+
+model Document {
+  id          String   @id @default(uuid())
+  filename    String
+  originalName String
+  mimeType    String
+  size        Int
+  path        String
+  category   String   @default("OTHER")
+  tags       String   @default("[]")
+  createdAt   DateTime  @default(now())
+  clientId   String
+  uploadedById String
+
+  client    Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  uploadedBy User  @relation(fields: [uploadedById], references: [id])
+
+  @@index([clientId])
+  @@index([category])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  type      String
+  title     String
+  message   String
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime  @default(now())
+  userId    String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isRead])
+  @@index([createdAt])
+}
+
+model ActivityLog {
+  id         String   @id @default(uuid())
+  action     String
+  entityType String
+  entityId   String
+  details    String?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+  userId     String?
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model Setting {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@index([key])
+}
